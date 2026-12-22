@@ -12,6 +12,7 @@ function setup() {
 function setCovers() {
   const list = JSON.parse(UrlFetchApp.fetch(BASE + 'covers.json').getContentText()).covers;
   const done = PropertiesService.getScriptProperties();
+  if (Date.now() < Number(done.getProperty('pauseUntil'))) return;
   let failed = 0;
   list.forEach(({ video, file }) => {
     if (!/^[\w-]{11}$/.test(video) || !/^[\w-]+\.(jpg|png)$/.test(file)) throw new Error('Bad entry: ' + video + ' ' + file);
@@ -24,6 +25,8 @@ function setCovers() {
     } catch (e) {
       failed++;
       console.error('Not set, will retry: ' + video + ' ' + file + ': ' + e.message);
+      // YouTube limits covers per day; asking again every 15 minutes may only prolong it.
+      if (/too many thumbnails/i.test(e.message)) done.setProperty('pauseUntil', Date.now() + 3 * 3600 * 1000);
     }
   });
   console.log(list.length + ' covers checked, ' + failed + ' failed');
